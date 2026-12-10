@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VGGT Reconstructions</title>
+<!-- Built by scripts/export_viewer.py. Self-contained: three.js r160 (MIT) and all data are embedded. -->
+<script type="importmap">
+{"imports": {
+  "three": "data:text/javascript;base64,__THREE__",
+  "three/addons/controls/OrbitControls.js": "data:text/javascript;base64,__ORBIT__"
+}}
+</script>
+<style>
+  :root {
+    --bg: #0e1013; --panel: rgba(22, 25, 30, 0.88); --text: #e8eaed; --muted: #9aa0a6;
+    --line: rgba(255, 255, 255, 0.12); --accent: #ff5a4e; --hi: #ffd23f; --gt: #e8eaed;
+    --good: #5ccf8a; --mid: #f2c14e; --bad: #ff6b6b; --scrim: rgba(6, 7, 9, 0.82);
+  }
+  :root[data-theme="light"] {
+    --bg: #f4f4f2; --panel: rgba(255, 255, 255, 0.92); --text: #1d1f22; --muted: #5f6368;
+    --line: rgba(0, 0, 0, 0.12); --gt: #1d1f22; --hi: #e0a100; --scrim: rgba(244, 244, 242, 0.9);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  canvas { display: block; }
+  button { font: inherit; color: inherit; }
+  .panel { position: absolute; z-index: 2; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .btn { border: 1px solid var(--line); background: transparent; border-radius: 7px; padding: 6px 10px;
+    cursor: pointer; font-size: 12px; }
+  .btn:hover { border-color: var(--muted); }
+  .btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+  /* info panel */
+  #info { top: 16px; left: 16px; width: 300px; padding: 14px 16px; }
+  #info h1 { font-size: 16px; margin: 0 0 2px; font-weight: 650; }
+  #info .sub { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tabs .btn { flex: 1 1 auto; }
+  .tabs .btn.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .score { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 4px; }
+  .score .big { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .score .lbl { color: var(--muted); font-size: 12px; }
+  .detail { color: var(--muted); font-size: 12px; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0;
+    border-top: 1px solid var(--line); font-size: 13px; }
+  .row label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  input[type=range] { width: 120px; accent-color: var(--accent); }
+  #toggle { top: 16px; right: 16px; padding: 6px 10px; cursor: pointer; font-size: 12px; }
+
+  /* filmstrip */
+  #strip { left: 50%; transform: translateX(-50%); bottom: 16px; width: min(1100px, calc(100vw - 32px));
+    padding: 8px 10px 10px; }
+  #strip .head { display: flex; justify-content: space-between; align-items: center; font-size: 12px;
+    color: var(--muted); margin: 0 2px 6px; }
+  #strip .head b { color: var(--text); font-weight: 600; }
+  #films { display: flex; gap: 8px; overflow-x: auto; scroll-behavior: smooth; padding-bottom: 4px;
+    scrollbar-width: thin; }
+  .film { position: relative; flex: 0 0 auto; height: 104px; border-radius: 6px; overflow: hidden; cursor: pointer;
+    border: 2px solid transparent; padding: 0; background: none; transition: transform 0.12s, border-color 0.12s; }
+  .film img { height: 100%; display: block; }
+  .film span { position: absolute; left: 4px; top: 4px; font-size: 11px; font-weight: 600; padding: 0 5px;
+    border-radius: 4px; background: rgba(0, 0, 0, 0.6); color: #fff; font-variant-numeric: tabular-nums; }
+  .film:hover, .film.on { border-color: var(--hi); transform: translateY(-2px); }
+  #strip.collapsed #films { display: none; }
+
+  /* lightbox */
+  #lightbox { position: fixed; inset: 0; background: var(--scrim); display: none; align-items: center;
+    justify-content: center; z-index: 10; }
+  #lightbox.open { display: flex; }
+  #lightbox figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 12px;
+    max-width: calc(100vw - 140px); }
+  #lightbox img { max-height: calc(100vh - 170px); max-width: 100%; border-radius: 8px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
+  #lightbox figcaption { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; }
+  #lightbox .cap { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .nav { position: fixed; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 50%;
+    font-size: 22px; line-height: 1; border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
+  .nav.prev { left: 24px; } .nav.next { right: 24px; }
+
+  /* photo overlay when looking through a camera */
+  #photo { position: fixed; top: 0; left: 50%; height: 100vh; transform: translateX(-50%); pointer-events: none;
+    opacity: 0; transition: opacity 0.25s; z-index: 1; }
+  #through { top: 16px; left: 50%; transform: translateX(-50%); padding: 8px 12px; display: none; gap: 12px;
+    align-items: center; font-size: 13px; z-index: 2; white-space: nowrap; }
+  #through.open { display: flex; }
+
+  #help { left: 16px; bottom: 16px; padding: 8px 12px; color: var(--muted); font-size: 12px; max-width: 240px; display: none; }
+  @media (max-width: 760px) {
+    #info { left: 16px; right: 16px; width: auto; padding: 10px 12px; }
+    #toggle { display: none; }
+    .film { height: 72px; }
+    .nav { display: none; }
+    #lightbox figure { max-width: calc(100vw - 32px); }
+  }
+</style>
+</head>
+<body>
+<div id="info" class="panel">
+  <h1>VGGT, our reimplementation</h1>
+  <div class="sub">Feed-forward 3D reconstruction · IMC 2023 train scenes</div>
+  <div class="tabs" id="tabs"></div>
+  <div class="score"><span class="big" id="maa">–</span><span class="lbl">mAA (relative pose)</span></div>
+  <div class="detail" id="detail"></div>
+  <div class="row"><label><input type="checkbox" id="showPred" checked><span class="sw" style="background:var(--accent)"></span>Predicted cameras</label></div>
+  <div class="row"><label><input type="checkbox" id="showGt"><span class="sw" style="background:var(--gt)"></span>Ground-truth cameras</label></div>
+  <div class="row"><label><input type="checkbox" id="spin">Auto-rotate</label></div>
+  <div class="row"><span>Point size</span><input type="range" id="size" min="0.3" max="4" step="0.1" value="1"></div>
+  <div class="row" style="color:var(--muted);font-size:12px;display:block">
+    Drag rotate · scroll zoom · right-drag pan<br>
+    1–9 scene · ←/→ image · V view from image · G truth · R rotate · I images · B background · F fullscreen · H panels
+  </div>
+</div>
+<button id="toggle" class="panel">Hide panels (H)</button>
+
+<div id="through" class="panel">
+  <span id="throughLabel"></span>
+  <label style="display:flex;gap:8px;align-items:center">Photo <input type="range" id="photoMix" min="0" max="1" step="0.01" value="0.5"></label>
+  <button class="btn" id="throughExit">Back to orbit (Esc)</button>
+</div>
+<img id="photo" alt="">
+
+<div id="strip" class="panel">
+  <div class="head"><span><b>Input images</b> · <span id="stripCount"></span> · hover to find its camera, click to enlarge</span>
+    <button class="btn" id="stripToggle">Hide (I)</button></div>
+  <div id="films"></div>
+</div>
+
+<div id="lightbox" role="dialog" aria-modal="true">
+  <button class="nav prev" id="prev" aria-label="Previous image">‹</button>
+  <figure>
+    <img id="big" alt="">
+    <figcaption>
+      <span class="cap" id="bigCap"></span>
+      <button class="btn primary" id="viewFrom">View from this camera (V)</button>
+      <button class="btn" id="close">Close (Esc)</button>
+    </figcaption>
+  </figure>
+  <button class="nav next" id="next" aria-label="Next image">›</button>
+</div>
+
+<div id="loading" class="panel" style="top:50%;left:50%;transform:translate(-50%,-50%);padding:14px 20px;z-index:20">
+  Loading reconstructions…</div>
+<script id="data" type="application/json">__DATA__</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const scenes = JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id);
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+} catch (err) {
+  document.body.insertAdjacentHTML("beforeend",
+    '<div class="panel" style="top:50%;left:50%;transform:translate(-50%,-50%);padding:16px 20px;max-width:420px;z-index:20">' +
+    "This browser has WebGL turned off, so the 3D view cannot be drawn. Open the file in a normal desktop browser " +
+    "(Chrome, Firefox, Safari, Edge) with hardware acceleration enabled.</div>");
+  throw err;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.001, 1000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.autoRotateSpeed = 1.2;
+
+function b64(str, Type) {
+  const bin = atob(str), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Type(bytes.buffer);
+}
+
+function frustumLines(list, color) {
+  // each frustum: 5 points (centre, then 4 image corners) -> 8 line segments
+  const segs = [];
+  for (const [c, a, b, d, e] of list) {
+    for (const p of [a, b, d, e]) segs.push(...c, ...p);
+    for (const [p, q] of [[a, b], [b, d], [d, e], [e, a]]) segs.push(...p, ...q);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(segs, 3));
+  return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color }));
+}
+
+const built = [];
+let cur = null, sceneIndex = 0, selected = -1, lightboxIndex = -1, through = -1;
+
+function build(i) {
+  const s = scenes[i];
+  const q = b64(s.pos, Uint16Array), n = q.length / 3;
+  const pos = new Float32Array(q.length);
+  for (let k = 0; k < n; k++)
+    for (let a = 0; a < 3; a++) pos[3 * k + a] = s.bmin[a] + (q[3 * k + a] / 65535) * (s.bmax[a] - s.bmin[a]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(b64(s.col, Uint8Array), 3, true));
+  const mat = new THREE.PointsMaterial({ size: s.extent * 0.0025, vertexColors: true, sizeAttenuation: true });
+  const group = new THREE.Group();
+  group.add(new THREE.Points(g, mat));
+  const pred = new THREE.Group();
+  const camLines = s.cams.map((c) => { const l = frustumLines([c.frustum], css("--accent")); pred.add(l); return l; });
+  const gt = frustumLines(s.gt_cams, css("--gt"));
+  group.add(pred, gt);
+  return { group, pred, camLines, gt, mat, s };
+}
+
+function show(i) {
+  exitThrough(false);
+  closeLightbox();
+  if (cur) scene.remove(cur.group);
+  sceneIndex = i;
+  built[i] = built[i] || build(i);
+  cur = built[i];
+  scene.add(cur.group);
+  const s = cur.s;
+  document.querySelectorAll("#tabs .btn").forEach((b, k) => b.classList.toggle("on", k === i));
+  const m = $("maa");
+  const scored = s.maa !== null && s.maa !== undefined;  // robot runs have no ground-truth poses
+  m.textContent = scored ? s.maa.toFixed(2) : "–";
+  m.style.color = !scored ? css("--mid") : s.maa >= 0.7 ? css("--good") : s.maa >= 0.4 ? css("--mid") : css("--bad");
+  $("detail").textContent = (scored ? `rotation ${s.maa_rot.toFixed(2)} · translation ${s.maa_trans.toFixed(2)} · ` : "no ground-truth poses · ") +
+    `${s.images_used} of ${s.images_total} images, one forward pass · ${(s.n / 1000).toFixed(0)}k points`;
+  $("stripCount").textContent = `${s.cams.length} images`;
+  $("films").innerHTML = s.cams.map((c, k) =>
+    `<button class="film" data-k="${k}" title="${c.name}"><img src="data:image/jpeg;base64,${c.image}" alt="input image ${k + 1}" loading="lazy"><span>${k + 1}</span></button>`).join("");
+  $("films").scrollLeft = 0;
+  selected = -1;
+  camera.up.set(...s.up);
+  controls.target.set(...s.target);
+  camera.position.set(...s.view);
+  camera.fov = 55;
+  camera.near = s.extent * 0.001;
+  camera.far = s.extent * 100;
+  camera.updateProjectionMatrix();
+  controls.update();
+  apply();
+}
+
+function apply() {
+  if (!cur) return;
+  cur.pred.visible = $("showPred").checked;
+  cur.gt.visible = $("showGt").checked;
+  controls.autoRotate = $("spin").checked && through < 0;
+  cur.mat.size = cur.s.extent * 0.0025 * parseFloat($("size").value);
+  cur.camLines.forEach((l, k) => l.material.color.set(k === selected ? css("--hi") : css("--accent")));
+  cur.gt.material.color.set(css("--gt"));
+  scene.background = new THREE.Color(css("--bg"));
+}
+
+function highlight(k) {
+  selected = k;
+  document.querySelectorAll(".film").forEach((f) => f.classList.toggle("on", +f.dataset.k === k));
+  if (k >= 0) $("films").children[k]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  apply();
+}
+
+// ---- lightbox ----
+function openLightbox(k) {
+  const cams = cur.s.cams;
+  k = (k + cams.length) % cams.length;
+  lightboxIndex = k;
+  $("big").src = `data:image/jpeg;base64,${cams[k].image}`;
+  $("bigCap").textContent = `Image ${k + 1} of ${cams.length} · ${cams[k].name}`;
+  $("lightbox").classList.add("open");
+  highlight(k);
+}
+function closeLightbox() {
+  $("lightbox").classList.remove("open");
+  lightboxIndex = -1;
+}
+
+// ---- fly the view into a camera and overlay its photo ----
+let anim = null;
+function viewFrom(k) {
+  closeLightbox();
+  const c = cur.s.cams[k];
+  through = k;
+  highlight(k);
+  const centre = new THREE.Vector3(...c.centre), fwd = new THREE.Vector3(...c.forward).normalize();
+  const dist = Math.max(centre.distanceTo(new THREE.Vector3(...cur.s.target)), cur.s.extent * 0.05);
+  anim = {
+    t0: performance.now(), dur: 900,
+    p0: camera.position.clone(), p1: centre.clone().addScaledVector(fwd, -cur.s.extent * 1e-4),
+    q0: controls.target.clone(), q1: centre.clone().addScaledVector(fwd, dist),
+    u0: camera.up.clone(), u1: new THREE.Vector3(...c.up).normalize(),
+    f0: camera.fov, f1: c.fov,
+  };
+  controls.enabled = false;
+  controls.autoRotate = false;
+  const photo = $("photo");
+  photo.src = `data:image/jpeg;base64,${c.image}`;
+  photo.style.width = `${100 * c.aspect}vh`;
+  photo.style.opacity = 0;
+  $("throughLabel").textContent = `Looking through camera ${k + 1} · ${c.name}`;
+  $("through").classList.add("open");
+}
+function exitThrough(restore = true) {
+  if (through < 0) return;
+  through = -1;
+  anim = null;
+  controls.enabled = true;
+  $("photo").style.opacity = 0;
+  $("through").classList.remove("open");
+  if (restore && cur) {
+    camera.fov = 55;
+    camera.updateProjectionMatrix();
+    camera.up.set(...cur.s.up);
+    controls.target.set(...cur.s.target);
+    camera.position.set(...cur.s.view);
+  }
+  apply();
+}
+controls.addEventListener("start", () => {  // the user grabbed the view: leave the photo behind
+  if (through >= 0 && !anim) { $("photo").style.opacity = 0; $("through").classList.remove("open"); through = -1; apply(); }
+});
+
+function step(now) {
+  if (anim) {
+    const x = Math.min(1, (now - anim.t0) / anim.dur), e = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    camera.position.lerpVectors(anim.p0, anim.p1, e);
+    controls.target.lerpVectors(anim.q0, anim.q1, e);
+    camera.up.lerpVectors(anim.u0, anim.u1, e).normalize();
+    camera.fov = anim.f0 + (anim.f1 - anim.f0) * e;
+    camera.updateProjectionMatrix();
+    camera.lookAt(controls.target);
+    if (x >= 1) {
+      anim = null;
+      controls.enabled = true;
+      $("photo").style.opacity = $("photoMix").value;
+    }
+  } else controls.update();
+  renderer.render(scene, camera);
+}
+
+// ---- wiring ----
+scenes.forEach((s, i) => {
+  const b = document.createElement("button");
+  b.className = "btn";
+  b.textContent = s.label;
+  b.title = s.name;
+  b.onclick = () => show(i);
+  $("tabs").appendChild(b);
+});
+for (const id of ["showPred", "showGt", "spin", "size"]) $(id).addEventListener("input", apply);
+$("photoMix").addEventListener("input", (e) => { if (!anim) $("photo").style.opacity = e.target.value; });
+$("films").addEventListener("mouseover", (e) => { const f = e.target.closest(".film"); if (f) highlight(+f.dataset.k); });
+$("films").addEventListener("mouseleave", () => { if (lightboxIndex < 0 && through < 0) highlight(-1); });
+$("films").addEventListener("click", (e) => { const f = e.target.closest(".film"); if (f) openLightbox(+f.dataset.k); });
+$("prev").onclick = () => openLightbox(lightboxIndex - 1);
+$("next").onclick = () => openLightbox(lightboxIndex + 1);
+$("close").onclick = closeLightbox;
+$("viewFrom").onclick = () => viewFrom(lightboxIndex);
+$("lightbox").addEventListener("click", (e) => { if (e.target.id === "lightbox") closeLightbox(); });
+$("throughExit").onclick = () => exitThrough();
+$("stripToggle").onclick = toggleStrip;
+
+function toggleStrip() {
+  const s = $("strip").classList.toggle("collapsed");
+  $("stripToggle").textContent = s ? "Show (I)" : "Hide (I)";
+}
+let panels = true;
+function togglePanels() {
+  panels = !panels;
+  for (const id of ["info", "strip"]) $(id).style.display = panels ? "" : "none";
+  $("toggle").textContent = panels ? "Hide panels (H)" : "Show panels (H)";
+}
+$("toggle").onclick = togglePanels;
+
+addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" && e.target.type !== "checkbox" && e.target.type !== "range") return;
+  const k = e.key;
+  const n = cur ? cur.s.cams.length : 0;
+  if (k === "Escape") { if (lightboxIndex >= 0) closeLightbox(); else exitThrough(); return; }
+  if (k === "ArrowRight" || k === "ArrowLeft") {
+    const d = k === "ArrowRight" ? 1 : -1;
+    if (lightboxIndex >= 0) openLightbox(lightboxIndex + d);
+    else if (through >= 0) viewFrom((through + d + n) % n);
+    else highlight(selected < 0 ? 0 : (selected + d + n) % n);
+    e.preventDefault();
+    return;
+  }
+  const c = k.toLowerCase();
+  if (c >= "1" && c <= "9" && +c <= scenes.length) show(+c - 1);
+  else if (c === "v") { const i = lightboxIndex >= 0 ? lightboxIndex : selected; if (i >= 0) viewFrom(i); }
+  else if (c === "enter" && selected >= 0 && lightboxIndex < 0) openLightbox(selected);
+  else if (c === "r") { $("spin").checked = !$("spin").checked; apply(); }
+  else if (c === "g") { $("showGt").checked = !$("showGt").checked; apply(); }
+  else if (c === "i") toggleStrip();
+  else if (c === "h") togglePanels();
+  else if (c === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  else if (c === "b") {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === "light" ? "dark" : "light";
+    apply();
+  }
+});
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+show(0);
+$("loading").remove();
+renderer.setAnimationLoop(step);
+</script>
+</body>
+</html>

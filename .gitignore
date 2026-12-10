@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+build/
+dist/
+
+# heavy artefacts live in ~/ra_data on the workstation, never in git
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+*.npz
+*.ply
+/data/
+/runs/
+/third_party/
+.ipynb_checkpoints/
+/runs_local/
